@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Авторизация — History Quest</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --primary-hover: #4f46e5; --accent: #a855f7; --glass: rgba(15, 23, 42, 0.7); --glass-border: rgba(255, 255, 255, 0.12); }
+
+        * { box-sizing: border-box; }
+        html, body { height: 100%; font-family: 'Inter', sans-serif; background: #080c12; color: #f8fafc; overflow-x: hidden; }
+        body {
+            background-image:
+                radial-gradient(circle at 0% 0%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 100% 100%, rgba(168, 85, 247, 0.15) 0%, transparent 40%),
+                linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .glass-card {
+            width: 100%; max-width: 460px; padding: 40px;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 28px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+            position: relative;
+            z-index: 10;
+        }
+
+        .brand { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; color: #fff; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .brand-sub { color: #cbd5e1; font-size: 0.9rem; font-weight: 400; margin-bottom: 24px; }
+
+        .nav-pills {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 4px;
+            margin-bottom: 24px;
+        }
+        .nav-pills .nav-link { color: #94a3b8; font-weight: 600; font-size: 0.9rem; border-radius: 12px; padding: 10px 18px; transition: all 0.25s ease; border: none; background: transparent; }
+        .nav-pills .nav-link.active { background: #6366f1; color: #fff; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4); }
+        .nav-pills .nav-link:hover:not(.active) { color: #fff; background: rgba(255, 255, 255, 0.05); }
+
+        .mode-switch {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: rgba(11, 15, 25, 0.55);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .mode-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-radius: 9px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .mode-btn.active {
+            background: rgba(99, 102, 241, 0.22);
+            color: #fff;
+            border: 1px solid rgba(99, 102, 241, 0.45);
+        }
+
+        .form-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; display: block; }
+
+        .form-control { background-color: #0b0f19 !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; border-radius: 12px; padding: 12px 16px; font-size: 0.95rem; transition: all 0.25s ease; }
+        .form-control::placeholder { color: #64748b !important; }
+        .form-control:focus { border-color: #6366f1 !important; box-shadow: 0 0 0 0.25rem rgba(99, 102, 241, 0.25) !important; background-color: #0b0f19 !important; color: #ffffff !important; }
+
+        .btn-login { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); border: none; color: #fff; font-weight: 700; font-size: 0.95rem; padding: 14px; border-radius: 12px; width: 100%; transition: all 0.25s ease; box-shadow: 0 10px 24px rgba(99, 102, 241, 0.35); }
+        .btn-login:hover { background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); transform: translateY(-2px); box-shadow: 0 15px 30px rgba(99, 102, 241, 0.45); color: #fff; }
+        .btn-login:active { transform: translateY(0); }
+
+        .alert { border: none; border-radius: 12px; padding: 12px 16px; font-size: 0.85rem; margin-bottom: 20px; backdrop-filter: blur(10px); }
+        .alert-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="auth-wrapper fade-in">
+    <div class="glass-card">
+        <div class="brand mb-1">🏛️ History Quest</div>
+        <div class="brand-sub">Погружение в историю через интерактивные квесты</div>
+
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
+        <ul class="nav nav-pills nav-justified" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active py-3" id="student-tab" data-bs-toggle="pill" data-bs-target="#student-form" type="button">Студент</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link py-3" id="teacher-tab" data-bs-toggle="pill" data-bs-target="#teacher-form" type="button">Преподаватель</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="student-form">
+                <div class="mode-switch">
+                    <button type="button" class="mode-btn active" id="btn-mode-login" onclick="setStudentMode('login')">Вход</button>
+                    <button type="button" class="mode-btn" id="btn-mode-register" onclick="setStudentMode('register')">Регистрация</button>
+                </div>
+
+                <!-- Вход по логину и паролю -->
+                <form id="student-login-form" action="/login" method="post">
+                    <label class="form-label">Имя пользователя</label>
+                    <input type="text" name="username" class="form-control mb-3" required>
+
+                    <label class="form-label">Пароль</label>
+                    <input type="password" name="password" class="form-control mb-4" required>
+
+                    <button type="submit" class="btn btn-login">Войти в систему</button>
+                </form>
+
+                <!-- Регистрация нового аккаунта -->
+                <form id="student-register-form" action="/register" method="post" style="display: none;">
+                    <label class="form-label">Имя пользователя</label>
+                    <input type="text" name="username" class="form-control mb-3" placeholder="Минимум 3 символа" required>
+
+                    <label class="form-label">Учебная группа</label>
+                    <input type="text" name="group_name" class="form-control mb-3">
+
+                    <label class="form-label">Пароль</label>
+                    <input type="password" name="password" class="form-control mb-4" placeholder="Минимум 4 символа" required>
+
+                    <button type="submit" class="btn btn-login">Зарегистрироваться</button>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="teacher-form">
+                <form action="/login/teacher" method="post">
+                    <label class="form-label">Пароль преподавателя</label>
+                    <input type="password" name="pin" class="form-control mb-4 text-center" required>
+
+                    <button type="submit" class="btn btn-login" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(255,255,255,0.2); box-shadow: none;">
+                        Войти в панель
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function setStudentMode(mode) {
+            const loginForm = document.getElementById('student-login-form');
+            const registerForm = document.getElementById('student-register-form');
+            const btnLogin = document.getElementById('btn-mode-login');
+            const btnRegister = document.getElementById('btn-mode-register');
+
+            if (mode === 'register') {
+                loginForm.style.display = 'none';
+                registerForm.style.display = 'block';
+                btnRegister.classList.add('active');
+                btnLogin.classList.remove('active');
+            } else {
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+                btnLogin.classList.add('active');
+                btnRegister.classList.remove('active');
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

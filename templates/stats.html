@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аналитика и управление — History Quest Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-dark: #030712;
+            --card-bg: rgba(15, 23, 42, 0.65);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --primary: #6366f1;
+            --accent: #a855f7;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * { box-sizing: border-box; }
+        html, body {
+            min-height: 100%;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        body {
+            background-image:
+                radial-gradient(circle at 12% 15%, rgba(99, 102, 241, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 88% 20%, rgba(168, 85, 247, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
+                linear-gradient(180deg, #030712 0%, #090d16 100%);
+            background-attachment: fixed;
+            padding-bottom: 60px;
+        }
+
+        /* Навбар */
+        .navbar-custom {
+            background: rgba(9, 13, 22, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--card-border);
+        }
+        .brand-logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
+            color: #fff;
+            text-decoration: none;
+        }
+        .brand-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            box-shadow: 0 0 12px #6366f1;
+        }
+
+        /* Bento-карточки */
+        .bento-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 22px;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+            transition: border-color 0.25s ease, transform 0.25s ease;
+        }
+        .bento-card:hover {
+            border-color: rgba(99, 102, 241, 0.28);
+        }
+
+        /* KPI Виджеты */
+        .kpi-card {
+            position: relative;
+            overflow: hidden;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            border-radius: 20px 20px 0 0;
+        }
+        .kpi-primary::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+        .kpi-success::before { background: linear-gradient(90deg, #10b981, #34d399); }
+        .kpi-danger::before  { background: linear-gradient(90deg, #ef4444, #f87171); }
+        .kpi-purple::before  { background: linear-gradient(90deg, #a855f7, #c084fc); }
+
+        .kpi-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+        }
+        .kpi-value {
+            font-size: 2.25rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            margin: 10px 0 6px;
+        }
+        .kpi-sub {
+            font-size: 0.78rem;
+            color: #64748b;
+        }
+
+        /* Кнопки действий */
+        .btn-glow-primary {
+            background: rgba(99, 102, 241, 0.16);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            color: #e0e7ff;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            padding: 9px 16px;
+            transition: all 0.2s ease;
+        }
+        .btn-glow-primary:hover {
+            background: rgba(99, 102, 241, 0.32);
+            border-color: #818cf8;
+            color: #fff;
+            transform: translateY(-1px);
+        }
+        .btn-glow-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border: none;
+            color: #fff;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 9px 18px;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.28);
+            transition: all 0.2s ease;
+        }
+        .btn-glow-success:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.42);
+            color: #fff;
+        }
+
+        /* Диаграммы */
+        .chart-wrapper {
+            position: relative;
+            height: 230px;
+            width: 100%;
+        }
+        .doughnut-center-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+        }
+        .doughnut-center-val {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1;
+        }
+        .doughnut-center-lbl {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        /* Инпуты и фильтры */
+        .form-control, .form-select {
+            background-color: rgba(9, 13, 22, 0.85) !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            padding: 9px 14px;
+        }
+        .form-control::placeholder { color: #64748b !important; }
+        .form-control:focus, .form-select:focus {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+        option { background-color: #0f172a; color: #fff; }
+
+        /* Таблица */
+        .table-custom {
+            background-color: transparent !important;
+            color: #f8fafc !important;
+            margin-bottom: 0;
+        }
+        .table-custom th {
+            background-color: rgba(9, 13, 22, 0.9) !important;
+            color: #94a3b8 !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 14px 16px;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .table-custom th:hover { color: #fff !important; }
+        .table-custom td {
+            background-color: transparent !important;
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 14px 16px;
+            font-size: 0.88rem;
+            vertical-align: middle;
+        }
+        .table-custom tbody tr {
+            transition: background-color 0.15s ease;
+        }
+        .table-custom tbody tr:hover {
+            background-color: rgba(99, 102, 241, 0.08) !important;
+        }
+
+        .student-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(168, 85, 247, 0.25));
+            border: 1px solid rgba(129, 140, 248, 0.3);
+            color: #c7d2fe;
+            font-weight: 700;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* Читаемые неоновые статусы */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .status-pill::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+        .status-win {
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .status-win::before { background: #10b981; box-shadow: 0 0 8px #10b981; }
+
+        .status-lose {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+        .status-lose::before { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+        .status-progress {
+            background: rgba(245, 158, 11, 0.15);
+            color: #fcd34d;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+        .status-progress::before { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
+        /* Модальное окно сценариев */
+        .modal-content {
+            background: #090d16;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 20px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+            color: #f8fafc;
+        }
+        .modal-header {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: #0f172a;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+        }
+        .modal-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: #0f172a;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+        }
+        .scenario-item {
+            background: rgba(30, 41, 59, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            padding: 14px 18px;
+            transition: all 0.2s ease;
+        }
+        .scenario-item:hover {
+            border-color: rgba(99, 102, 241, 0.45);
+            background: rgba(30, 41, 59, 0.75);
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="fade-in">
+
+<nav class="navbar navbar-dark navbar-custom mb-4 px-4 py-3">
+    <div class="container-fluid d-flex justify-content-between align-items-center">
+        <a href="/" class="brand-logo">
+            <span class="brand-dot"></span>
+            <span>History Quest <span class="text-info fw-semibold">Analytics</span></span>
+        </a>
+        <div class="d-flex align-items-center gap-3">
+            <span class="badge bg-primary bg-opacity-15 text-info border border-info border-opacity-25 px-3 py-2 rounded-pill d-none d-sm-inline-block">
+                Режим преподавателя
+            </span>
+            <a href="/" class="btn btn-outline-light btn-sm px-3 py-1" style="border-radius: 10px; border-color: rgba(255,255,255,0.15);">Выйти</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid px-4">
+
+    <!-- Верхний заголовок и кнопки управления -->
+    <div class="bento-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1 text-white">Панель управления и аналитики</h1>
+            <p class="text-secondary mb-0 small">Отслеживание прогресса групп, статистика исходов и конструктор сценариев</p>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <button type="button" class="btn btn-glow-primary d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#scenariosModal">
+                <span>База сценариев</span>
+                <span class="badge bg-primary rounded-pill">{{ scenarios|length }}</span>
+            </button>
+            <a href="/teacher/create-scenario" class="btn btn-glow-success text-decoration-none">
+                + Создать сценарий
+            </a>
+        </div>
+    </div>
+
+    <!-- Ряд 1: 4 современных KPI-виджета -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="bento-card kpi-card kpi-primary">
+                <div class="kpi-label">Всего попыток</div>
+                <div class="kpi-value text-white" id="kpiTotal">{{ stats|length }}</div>
+                <div class="kpi-sub">Зафиксировано в выборке</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="bento-card kpi-card kpi-success">
+                <div class="kpi-label">Успешных побед</div>
+                <div class="kpi-value" style="color: #34d399;" id="kpiWins">
+                    {{ stats|selectattr('final_status', 'equalto', 'Победа')|list|length }}
+                </div>
+                <div class="kpi-sub" id="kpiWinRateSub">Успешность: 0%</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="bento-card kpi-card kpi-danger">
+                <div class="kpi-label">Поражений / Ошибок</div>
+                <div class="kpi-value" style="color: #f87171;" id="kpiLosses">
+                    {{ stats|selectattr('final_status', 'equalto', 'Поражение')|list|length }}
+                </div>
+                <div class="kpi-sub">Неверные тактические решения</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="bento-card kpi-card kpi-purple">
+                <div class="kpi-label">Активных студентов</div>
+                <div class="kpi-value" style="color: #c084fc;" id="kpiStudents">0</div>
+                <div class="kpi-sub" id="kpiGroupsSub">Учебных групп: 0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ряд 2: Визуальные диаграммы (Bento-блоки) -->
+    <div class="row g-4 mb-4">
+        <!-- Кольцевая диаграмма соотношения исходов -->
+        <div class="col-lg-4">
+            <div class="bento-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold text-white mb-0">Соотношение исходов</h6>
+                        <span class="text-secondary" style="font-size: 0.75rem;">Распределение результатов по фильтрам</span>
+                    </div>
+                </div>
+                <div class="chart-wrapper d-flex align-items-center justify-content-center">
+                    <canvas id="outcomesChart"></canvas>
+                    <div class="doughnut-center-text">
+                        <div class="doughnut-center-val" id="centerWinRate">0%</div>
+                        <div class="doughnut-center-lbl">Побед</div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-center gap-3 mt-3 small text-secondary">
+                    <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px;"></i>Победа</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:5px;"></i>Поражение</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-right:5px;"></i>В процессе</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Столбчатая диаграмма популярности и успеваемости по сценариям -->
+        <div class="col-lg-8">
+            <div class="bento-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div>
+                        <h6 class="fw-bold text-white mb-0">Статистика по историческим сценариям</h6>
+                        <span class="text-secondary" style="font-size: 0.75rem;">Количество прохождений и соотношение побед/поражений по темам</span>
+                    </div>
+                    <span class="badge bg-dark border border-secondary border-opacity-25 text-secondary px-2 py-1" style="font-size: 0.7rem;">Топ активных квестов</span>
+                </div>
+                <div class="chart-wrapper" style="height: 255px;">
+                    <canvas id="scenariosChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ряд 3: Панель фильтрации -->
+    <div class="bento-card mb-4 py-3">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-secondary mb-1">ПОИСК СТУДЕНТА ИЛИ ГРУППЫ</label>
+                <input type="text" id="searchInput" class="form-control" placeholder="Введите имя или номер группы...">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-secondary mb-1">СЦЕНАРИЙ</label>
+                <select id="scenarioFilter" class="form-select">
+                    <option value="">Все исторические сценарии</option>
+                    {% for sc in scenarios %}
+                    <option value="{{ sc.title }}">{{ sc.title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-secondary mb-1">СТАТУС ИСХОДА</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">Все статусы</option>
+                    <option value="Победа">Победа</option>
+                    <option value="Поражение">Поражение</option>
+                    <option value="В процессе">В процессе</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-secondary w-100 py-2" style="border-radius: 12px; font-size: 0.85rem;" onclick="resetFilters()">
+                    Сбросить фильтры
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ряд 4: Таблица результатов -->
+    <div class="bento-card p-0 overflow-hidden">
+        <div class="px-4 py-3 border-bottom border-secondary border-opacity-15 d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-white small text-uppercase" style="letter-spacing: 0.06em;">Журнал прохождений</span>
+            <span class="text-secondary small" id="visibleRowsCount">Показано записей: {{ stats|length }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-custom align-middle mb-0" id="statsTable">
+                <thead>
+                    <tr>
+                        <th class="ps-4" style="width: 50px;">#</th>
+                        <th onclick="sortTable(1)">Студент ⇳</th>
+                        <th onclick="sortTable(2)">Группа ⇳</th>
+                        <th onclick="sortTable(3)">Сценарий ⇳</th>
+                        <th onclick="sortTable(4)">Исход / Статус ⇳</th>
+                        <th>Подробный результат решения</th>
+                        <th class="pe-4 text-end" onclick="sortTable(6)">Дата ⇳</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats %}
+                    <tr class="stat-row"
+                        data-student="{{ row.student_name }}"
+                        data-group="{{ row.group_name }}"
+                        data-scenario="{{ row.scenario }}"
+                        data-status="{{ row.final_status or 'В процессе' }}">
+                        <td class="ps-4 text-secondary fw-semibold">{{ loop.index }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="student-avatar">{{ row.student_name[0] | upper if row.student_name else '?' }}</span>
+                                <span class="fw-semibold text-white">{{ row.student_name }}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25 px-2 py-1" style="font-size: 0.78rem;">
+                                {{ row.group_name }}
+                            </span>
+                        </td>
+                        <td><span class="small fw-medium" style="color: #93c5fd;">{{ row.scenario }}</span></td>
+                        <td>
+                            {% if row.final_status == 'Победа' %}
+                                <span class="status-pill status-win">{{ row.status_display }}</span>
+                            {% elif row.final_status == 'Поражение' %}
+                                <span class="status-pill status-lose">{{ row.status_display }}</span>
+                            {% else %}
+                                <span class="status-pill status-progress">{{ row.status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-light opacity-75 text-wrap" style="max-width: 340px; line-height: 1.4;">
+                            {{ row.final_outcome }}
+                        </td>
+                        <td class="pe-4 text-end text-secondary small font-monospace">
+                            {% if row.updated_at %}
+                                {{ row.updated_at.strftime('%d.%m.%Y %H:%M') }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr id="noDataRow">
+                        <td colspan="7" class="text-center py-5 text-secondary">Данных о прохождениях пока нет.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно управления сценариями -->
+<div class="modal fade" id="scenariosModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header px-4 py-3">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Управление сценариями квестов</h5>
+                    <span class="text-secondary small">Всего создано сценариев: {{ scenarios|length }}</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body px-4 py-3" style="max-height: 62vh; overflow-y: auto;">
+                <div class="d-flex flex-column gap-2">
+                    {% for scenario in scenarios %}
+                    <div class="scenario-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <div class="fw-bold text-white">{{ scenario.title }}</div>
+                            <div class="text-secondary small">
+                                ID: #{{ scenario.id }}
+                                {% if scenario.year %} • {{ scenario.year }}{% endif %}
+                                {% if scenario.difficulty %} • Сложность: {{ scenario.difficulty }}{% endif %}
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="/teacher/edit-scenario/{{ scenario.id }}" class="btn btn-sm btn-outline-info px-3 py-1" style="border-radius: 9px; font-size: 0.8rem;">Редактировать</a>
+                            <form action="/teacher/delete-scenario/{{ scenario.id }}" method="post" style="display: inline;" onsubmit="return confirm('Вы уверены, что хотите удалить этот сценарий?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 py-1" style="border-radius: 9px; font-size: 0.8rem;">Удалить</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-secondary py-4">Пока нет созданных сценариев.</div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="modal-footer px-4 py-3">
+                <a href="/teacher/create-scenario" class="btn btn-glow-success text-decoration-none">+ Создать новый сценарий</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3 py-2" data-bs-dismiss="modal" style="border-radius: 10px;">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const searchInput = document.getElementById('searchInput');
+const scenarioFilter = document.getElementById('scenarioFilter');
+const statusFilter = document.getElementById('statusFilter');
+
+let outcomesChartInstance = null;
+let scenariosChartInstance = null;
+
+function initCharts() {
+    const ctxOutcomes = document.getElementById('outcomesChart').getContext('2d');
+    outcomesChartInstance = new Chart(ctxOutcomes, {
+        type: 'doughnut',
+        data: {
+            labels: ['Победа', 'Поражение', 'В процессе'],
+            datasets: [{
+                data: [0, 0, 0],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b'],
+                borderColor: '#090d16',
+                borderWidth: 3,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '74%',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    titleColor: '#fff',
+                    bodyColor: '#cbd5e1',
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 10
+                }
+            }
+        }
+    });
+
+    const ctxScenarios = document.getElementById('scenariosChart').getContext('2d');
+    scenariosChartInstance = new Chart(ctxScenarios, {
+        type: 'bar',
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Победы',
+                    data: [],
+                    backgroundColor: '#10b981',
+                    borderRadius: 6,
+                    barThickness: 16
+                },
+                {
+                    label: 'Поражения',
+                    data: [],
+                    backgroundColor: '#ef4444',
+                    borderRadius: 6,
+                    barThickness: 16
+                },
+                {
+                    label: 'В процессе',
+                    data: [],
+                    backgroundColor: '#6366f1',
+                    borderRadius: 6,
+                    barThickness: 16
+                }
+            ]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                    ticks: { color: '#94a3b8', stepSize: 1, font: { size: 11 } }
+                },
+                y: {
+                    stacked: true,
+                    grid: { display: false },
+                    ticks: { color: '#e2e8f0', font: { size: 11, weight: '600' } }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    align: 'end',
+                    labels: { color: '#cbd5e1', boxWidth: 10, usePointStyle: true, pointStyle: 'circle', font: { size: 11 } }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 10
+                }
+            }
+        }
+    });
+}
+
+function updateDashboardAnalytics() {
+    const rows = Array.from(document.querySelectorAll('#statsTable tbody tr.stat-row'));
+    let total = 0;
+    let wins = 0;
+    let losses = 0;
+    let inProgress = 0;
+
+    const uniqueStudents = new Set();
+    const uniqueGroups = new Set();
+    const scenarioStats = {};
+
+    rows.forEach(row => {
+        if (row.style.display === 'none') return;
+
+        total++;
+        const student = row.dataset.student || '';
+        const group = row.dataset.group || '';
+        const scenario = row.dataset.scenario || 'Без названия';
+        const status = row.dataset.status || '';
+
+        if (student) uniqueStudents.add(student + '|' + group);
+        if (group) uniqueGroups.add(group);
+
+        if (!scenarioStats[scenario]) {
+            scenarioStats[scenario] = { win: 0, lose: 0, prog: 0, total: 0 };
+        }
+        scenarioStats[scenario].total++;
+
+        if (status === 'Победа') {
+            wins++;
+            scenarioStats[scenario].win++;
+        } else if (status === 'Поражение') {
+            losses++;
+            scenarioStats[scenario].lose++;
+        } else {
+            inProgress++;
+            scenarioStats[scenario].prog++;
+        }
+    });
+
+    // Обновляем KPI-карточки
+    document.getElementById('kpiTotal').textContent = total;
+    document.getElementById('kpiWins').textContent = wins;
+    document.getElementById('kpiLosses').textContent = losses;
+    document.getElementById('kpiStudents').textContent = uniqueStudents.size;
+    document.getElementById('kpiGroupsSub').textContent = `Учебных групп: ${uniqueGroups.size}`;
+    document.getElementById('visibleRowsCount').textContent = `Показано записей: ${total}`;
+
+    const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+    document.getElementById('kpiWinRateSub').textContent = `Успешность: ${winRate}%`;
+    document.getElementById('centerWinRate').textContent = `${winRate}%`;
+
+    // Обновляем кольцевую диаграмму
+    if (outcomesChartInstance) {
+        outcomesChartInstance.data.datasets[0].data = total > 0 ? [wins, losses, inProgress] : [0, 0, 0];
+        outcomesChartInstance.update();
+    }
+
+    // Обновляем столбчатую диаграмму по сценариям (берём топ-6)
+    if (scenariosChartInstance) {
+        const sortedScenarios = Object.entries(scenarioStats)
+            .sort((a, b) => b[1].total - a[1].total)
+            .slice(0, 6);
+
+        const labels = sortedScenarios.map(([name]) => name.length > 28 ? name.substring(0, 28) + '...' : name);
+        scenariosChartInstance.data.labels = labels;
+        scenariosChartInstance.data.datasets[0].data = sortedScenarios.map(([, s]) => s.win);
+        scenariosChartInstance.data.datasets[1].data = sortedScenarios.map(([, s]) => s.lose);
+        scenariosChartInstance.data.datasets[2].data = sortedScenarios.map(([, s]) => s.prog);
+        scenariosChartInstance.update();
+    }
+}
+
+function filterTable() {
+    const searchVal = searchInput.value.toLowerCase().trim();
+    const scenarioVal = scenarioFilter.value.toLowerCase();
+    const statusVal = statusFilter.value.toLowerCase();
+
+    const rows = document.querySelectorAll('#statsTable tbody tr.stat-row');
+
+    rows.forEach(row => {
+        const name = (row.dataset.student || '').toLowerCase();
+        const group = (row.dataset.group || '').toLowerCase();
+        const scenario = (row.dataset.scenario || '').toLowerCase();
+        const status = (row.dataset.status || '').toLowerCase();
+
+        const matchesSearch = !searchVal || name.includes(searchVal) || group.includes(searchVal);
+        const matchesScenario = !scenarioVal || scenario === scenarioVal;
+        const matchesStatus = !statusVal || status.includes(statusVal);
+
+        row.style.display = (matchesSearch && matchesScenario && matchesStatus) ? '' : 'none';
+    });
+
+    updateDashboardAnalytics();
+}
+
+function resetFilters() {
+    searchInput.value = '';
+    scenarioFilter.value = '';
+    statusFilter.value = '';
+    filterTable();
+}
+
+searchInput.addEventListener('input', filterTable);
+scenarioFilter.addEventListener('change', filterTable);
+statusFilter.addEventListener('change', filterTable);
+
+function sortTable(colIdx) {
+    const table = document.getElementById("statsTable");
+    let rows, switching, i, x, y, shouldSwitch, dir, switchcount = 0;
+    switching = true;
+    dir = "asc";
+
+    while (switching) {
+        switching = false;
+        rows = table.rows;
+        for (i = 1; i < (rows.length - 1); i++) {
+            shouldSwitch = false;
+            x = rows[i].getElementsByTagName("TD")[colIdx];
+            y = rows[i + 1].getElementsByTagName("TD")[colIdx];
+            if (!x || !y) continue;
+            if (dir === "asc") {
+                if (x.textContent.trim().toLowerCase() > y.textContent.trim().toLowerCase()) {
+                    shouldSwitch = true;
+                    break;
+                }
+            } else if (dir === "desc") {
+                if (x.textContent.trim().toLowerCase() < y.textContent.trim().toLowerCase()) {
+                    shouldSwitch = true;
+                    break;
+                }
+            }
+        }
+        if (shouldSwitch) {
+            rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
+            switching = true;
+            switchcount++;
+        } else {
+            if (switchcount === 0 && dir === "asc") {
+                dir = "desc";
+                switching = true;
+            }
+        }
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    initCharts();
+    updateDashboardAnalytics();
+});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

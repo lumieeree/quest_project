@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Редактирование сценария — History Quest Canvas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --primary-hover: #4f46e5; --accent: #a855f7; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #030712;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(168, 85, 247, 0.1) 0%, transparent 40%),
+                linear-gradient(135deg, #030712 0%, #0f172a 100%);
+            background-attachment: fixed;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .navbar-custom {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .top-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 16px 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        #canvasContainer {
+            position: relative;
+            width: 100%;
+            height: 75vh;
+            background-color: #080c14;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+            cursor: grab;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+        }
+        #canvasContainer:active { cursor: grabbing; }
+        #canvasWorkspace {
+            position: absolute;
+            top: 0; left: 0;
+            width: 5000px; height: 5000px;
+            background-image:
+                linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transform-origin: 0 0;
+        }
+        #svgLayer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 5000px; height: 5000px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .node-card {
+            position: absolute;
+            width: 340px;
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            cursor: default;
+            user-select: none;
+            z-index: 2;
+            transition: border-color 0.2s ease;
+        }
+        .node-card:hover { border-color: rgba(99, 102, 241, 0.4); }
+        .node-header {
+            background: rgba(30, 41, 59, 0.7);
+            padding: 12px 16px;
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
+            cursor: grab;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .node-header:active { cursor: grabbing; }
+
+        .form-control, .form-select {
+            background-color: #0b0f19 !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 10px;
+            font-size: 0.85rem;
+        }
+        .form-control::placeholder { color: #64748b !important; }
+        .form-control:focus, .form-select:focus {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.25);
+            color: #ffffff !important;
+            background-color: #0b0f19 !important;
+        }
+        option { background-color: #0f172a; color: #ffffff; }
+
+        .connection-line {
+            stroke: #6366f1;
+            stroke-width: 3;
+            fill: none;
+            stroke-dasharray: 6;
+            animation: dash 1.5s linear infinite;
+        }
+        @keyframes dash { to { stroke-dashoffset: -12; } }
+
+        .zoom-badge {
+            position: absolute;
+            bottom: 20px; right: 20px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            z-index: 10;
+            pointer-events: none;
+            backdrop-filter: blur(8px);
+        }
+        .btn-custom-action {
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            border-radius: 10px;
+            font-size: 0.85rem;
+            color: #ffffff;
+            transition: all 0.2s;
+        }
+        .btn-custom-action:hover {
+            background: rgba(99, 102, 241, 0.4);
+            color: #ffffff;
+        }
+        .btn-schema-preview {
+            background: rgba(168, 85, 247, 0.2);
+            border: 1px solid rgba(168, 85, 247, 0.45);
+            border-radius: 10px;
+            font-size: 0.85rem;
+            color: #e9d5ff;
+            transition: all 0.2s;
+        }
+        .btn-schema-preview:hover {
+            background: rgba(168, 85, 247, 0.4);
+            color: #ffffff;
+        }
+
+        /* Стили модального окна схемы */
+        .schema-modal-content {
+            background: #090d16;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            color: #f8fafc;
+            height: 88vh;
+            display: flex;
+            flex-direction: column;
+        }
+        #schemaViewport {
+            position: relative;
+            flex-grow: 1;
+            overflow: auto;
+            background-color: #060911;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+            background-size: 24px 24px;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+            cursor: grab;
+            user-select: none;
+        }
+        #schemaViewport.is-panning {
+            cursor: grabbing;
+        }
+        #schemaCanvas {
+            position: relative;
+            min-width: 100%;
+            min-height: 100%;
+        }
+        #schemaSvg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 3;
+            pointer-events: none;
+        }
+        .schema-edge-group {
+            transition: opacity 0.18s ease;
+        }
+        .schema-edge-visible {
+            fill: none;
+            stroke: #818cf8;
+            stroke-width: 2.2;
+            opacity: 0.72;
+            transition: stroke 0.18s ease, stroke-width 0.18s ease, opacity 0.18s ease;
+            pointer-events: none;
+        }
+        .schema-edge-back .schema-edge-visible {
+            stroke: #f59e0b;
+            opacity: 0.65;
+        }
+        .schema-edge-skip .schema-edge-visible {
+            stroke: #6366f1;
+            opacity: 0.55;
+        }
+        .schema-edge-hitbox {
+            fill: none;
+            stroke: transparent;
+            stroke-width: 16;
+            cursor: pointer;
+            pointer-events: stroke;
+        }
+        .schema-edge-group.is-dimmed .schema-edge-visible {
+            opacity: 0.08;
+        }
+        .schema-edge-group.is-highlighted .schema-edge-visible,
+        .schema-edge-group.is-active .schema-edge-visible,
+        .schema-edge-group:hover .schema-edge-visible {
+            stroke: #c084fc;
+            stroke-width: 3.6;
+            opacity: 1;
+        }
+        .schema-node {
+            position: absolute;
+            width: 236px;
+            background: rgba(30, 41, 59, 0.94);
+            border: 1px solid rgba(99, 102, 241, 0.45);
+            border-radius: 14px;
+            padding: 12px 14px;
+            z-index: 2;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            transition: border-color 0.18s ease, transform 0.18s ease;
+        }
+        .schema-node:hover {
+            border-color: #c084fc;
+            z-index: 4;
+        }
+        .schema-node.final-win {
+            border-color: rgba(34, 197, 94, 0.7);
+            background: rgba(20, 45, 35, 0.94);
+        }
+        .schema-node.final-lose {
+            border-color: rgba(239, 68, 68, 0.7);
+            background: rgba(50, 22, 28, 0.94);
+        }
+        .schema-node.dead-end {
+            border-color: rgba(245, 158, 11, 0.8);
+            border-style: dashed;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        #schemaTooltip {
+            position: fixed;
+            display: none;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid rgba(168, 85, 247, 0.6);
+            color: #f8fafc;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            max-width: 300px;
+            z-index: 9999;
+            pointer-events: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7);
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body class="pb-5">
+
+<nav class="navbar navbar-dark navbar-custom mb-3 px-4">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold" href="/">History Quest Constructor</a>
+        <a href="/teacher" class="btn btn-outline-light btn-sm px-3" style="border-radius: 10px;">В панель</a>
+    </div>
+</nav>
+
+<form action="/api/scenario/{{ scenario.id }}" method="post" id="scenarioForm">
+    <div class="container-fluid px-4 mb-3">
+        <div class="top-panel">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-3">
+                    <div class="input-group">
+                        <select name="theme_id" id="themeSelect" class="form-select" onchange="checkNewTheme(this)">
+                            <option value="">Выберите тему квеста...</option>
+                            {% for theme in themes %}
+                            <option value="{{ theme.id }}" {% if scenario.theme_id == theme.id %}selected{% endif %}>{{ theme.title }}</option>
+                            {% endfor %}
+                            <option value="new">Создать новую тему...</option>
+                        </select>
+                    </div>
+                    <div id="newThemeInputWrapper" class="mt-2" style="display: none;">
+                        <input type="text" name="new_theme_title" class="form-control form-control-sm" placeholder="Введите название новой темы...">
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <input type="text" name="title" class="form-control" value="{{ scenario.title }}" placeholder="Название сценария" required>
+                </div>
+                <div class="col-md-1">
+                    <input type="text" name="year" class="form-control" value="{{ scenario.year or '' }}" placeholder="Год">
+                </div>
+                <div class="col-md-2">
+                    <input type="text" name="difficulty" class="form-control" value="{{ scenario.difficulty or '' }}" placeholder="Сложность">
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="character_role" class="form-control" value="{{ scenario.character_role or '' }}" placeholder="Роль">
+                </div>
+
+                <div class="col-md-4">
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="coverImageInput" name="cover_image" value="{{ scenario.cover_image or '' }}" class="form-control" placeholder="Обложка (URL или файл)">
+                        <input type="file" id="coverImageFile" class="d-none" accept="image/*" onchange="uploadCover(this)">
+                        <button type="button" class="btn btn-custom-action px-3" onclick="document.getElementById('coverImageFile').click()">Обложка</button>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <input type="text" name="description" class="form-control" value="{{ scenario.description }}" placeholder="Краткое описание сценария..." required>
+                </div>
+                <div class="col-md-5 d-flex gap-2 justify-content-end align-items-center flex-wrap">
+                    <button type="button" class="btn btn-sm px-3 py-2 fw-semibold btn-schema-preview" onclick="openSchemaModal()">Схема связей</button>
+                    <button type="button" class="btn btn-sm text-white px-3 py-2 fw-semibold btn-custom-action" onclick="addNodeBlock()">Добавить шаг</button>
+                    <button type="submit" class="btn btn-sm text-white px-4 py-2 fw-bold" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: none; border-radius: 10px; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">Сохранить изменения</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid px-4">
+        <div id="canvasContainer" onwheel="handleZoom(event)" onmousedown="startPan(event)">
+            <div id="canvasWorkspace">
+                <svg id="svgLayer">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#6366f1"/>
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+            <div class="zoom-badge text-light" id="zoomBadge">Масштаб: 100%</div>
+        </div>
+    </div>
+</form>
+
+<!-- Всплывающая подсказка для стрелок -->
+<div id="schemaTooltip"></div>
+
+<!-- Модальное окно визуализации структуры сценария -->
+<div class="modal fade" id="schemaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 92vw;">
+        <div class="modal-content schema-modal-content">
+            <div class="modal-header border-bottom border-secondary border-opacity-25 px-4 py-3 d-flex justify-content-between align-items-start gap-3" style="background: #0f172a;">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1 text-white">Структура и связи сценария</h5>
+                    <div class="small text-light opacity-75 d-flex flex-wrap gap-3">
+                        <span><i class="legend-dot" style="background: #6366f1;"></i>Обычный шаг</span>
+                        <span><i class="legend-dot" style="background: #22c55e;"></i>Финал (Победа)</span>
+                        <span><i class="legend-dot" style="background: #ef4444;"></i>Финал (Поражение)</span>
+                        <span><i class="legend-dot" style="background: #f59e0b;"></i>Нет перехода / возврат</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Режим отображения связей">
+                        <button type="button" id="schemaModeHoverBtn" class="btn btn-outline-light active" onclick="setSchemaEdgeMode('hover')">При наведении</button>
+                        <button type="button" id="schemaModeAllBtn" class="btn btn-outline-light" onclick="setSchemaEdgeMode('all')">Все связи</button>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div id="schemaViewport">
+                <div id="schemaCanvas">
+                    <svg id="schemaSvg">
+                        <defs>
+                            <marker id="schemaArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#818cf8"/>
+                            </marker>
+                            <marker id="schemaArrowHover" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#c084fc"/>
+                            </marker>
+                        </defs>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let nodeCounter = 0;
+const workspace = document.getElementById('canvasWorkspace');
+const container = document.getElementById('canvasContainer');
+
+let scale = 1;
+let panX = 0;
+let panY = 0;
+let isPanning = false;
+let startPanX = 0, startPanY = 0;
+
+const existingNodes = [
+    {% for node in scenario.nodes %}
+    {
+        id: {{ node.id }},
+        text: {{ node.text | tojson }},
+        historical_note: {{ (node.historical_note or '') | tojson }},
+        image_url: {{ (node.image_url or '') | tojson }},
+        is_final: {% if node.is_final %}true{% else %}false{% endif %},
+        final_outcome_text: {{ (node.final_outcome_text or '') | tojson }},
+        final_outcome_type: {{ (node.final_outcome_type or 'Победа') | tojson }},
+        pos_x: {% if node.pos_x is not none and node.pos_x != 0 %}{{ node.pos_x }}{% else %}{{ 100 + (loop.index0 % 4) * 380 }}{% endif %},
+        pos_y: {% if node.pos_y is not none and node.pos_y != 0 %}{{ node.pos_y }}{% else %}{{ 150 + (loop.index0 // 4) * 350 }}{% endif %},
+        choices: [
+            {% for choice in node.choices %}
+            {
+                choice_text: {{ choice.choice_text | tojson }},
+                next_node_id: {{ choice.next_node_id }}
+            }{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ]
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+let nodeIdToStepMap = {};
+
+window.addEventListener('DOMContentLoaded', () => {
+    if (existingNodes.length > 0) {
+        existingNodes.forEach((nodeData, idx) => {
+            nodeIdToStepMap[nodeData.id] = idx + 1;
+        });
+
+        existingNodes.forEach((nodeData, idx) => {
+            renderExistingNodeBlock(nodeData, idx);
+        });
+
+        updateAllSelects();
+
+        existingNodes.forEach((nodeData, idx) => {
+            if (nodeData.is_final) {
+                const checkbox = document.querySelector(`input[name="node_is_final_${idx}"]`);
+                if (checkbox) {
+                    toggleFinal(idx, checkbox);
+                }
+            }
+        });
+
+        existingNodes.forEach((nodeData, idx) => {
+            const card = document.querySelector(`[data-node-index="${idx}"]`);
+            if (card && nodeData.choices) {
+                nodeData.choices.forEach((ch, cIdx) => {
+                    const targetStep = nodeIdToStepMap[ch.next_node_id];
+                    const select = card.querySelector(`select[name="node_${idx}_choice_next_${cIdx}"]`);
+                    if (select && targetStep) {
+                        select.value = targetStep;
+                    }
+                });
+            }
+        });
+    } else {
+        addNodeBlock(150, 150);
+        addNodeBlock(550, 150);
+    }
+
+    setTimeout(drawConnections, 50);
+});
+
+function checkNewTheme(select) {
+    const wrapper = document.getElementById('newThemeInputWrapper');
+    if (select.value === 'new') {
+        wrapper.style.display = 'block';
+        wrapper.querySelector('input').required = true;
+    } else {
+        wrapper.style.display = 'none';
+        wrapper.querySelector('input').required = false;
+    }
+}
+
+function renderExistingNodeBlock(data, curIdx) {
+    nodeCounter = Math.max(nodeCounter, curIdx + 1);
+    const div = document.createElement('div');
+    div.className = 'node-card';
+    div.style.left = data.pos_x + 'px';
+    div.style.top = data.pos_y + 'px';
+    div.setAttribute('data-node-index', curIdx);
+    div.id = `node_${curIdx}`;
+
+    let choicesHtml = '';
+    if (data.choices && data.choices.length > 0) {
+        data.choices.forEach((c, cIdx) => {
+            choicesHtml += `
+                <div class="choice-row mb-2">
+                    <div class="d-flex gap-1 align-items-center mb-1">
+                        <input type="text" name="node_${curIdx}_choice_text_${cIdx}" class="form-control form-control-sm" value="${escapeHtml(c.choice_text)}" placeholder="Текст ответа" required>
+                        <button type="button" class="btn btn-sm text-danger p-0 px-1" onclick="this.closest('.choice-row').remove(); drawConnections();">&times;</button>
+                    </div>
+                    <select name="node_${curIdx}_choice_next_${cIdx}" class="form-select form-select-sm target-select" onchange="drawConnections()" required>
+                        <option value="">Переходит к шагу...</option>
+                    </select>
+                </div>
+            `;
+        });
+    } else {
+        choicesHtml = `
+            <div class="choice-row mb-2">
+                <div class="d-flex gap-1 align-items-center mb-1">
+                    <input type="text" name="node_${curIdx}_choice_text_0" class="form-control form-control-sm" placeholder="Текст ответа" required>
+                    <button type="button" class="btn btn-sm text-danger p-0 px-1" onclick="this.closest('.choice-row').remove(); drawConnections();">&times;</button>
+                </div>
+                <select name="node_${curIdx}_choice_next_0" class="form-select form-select-sm target-select" onchange="drawConnections()" required>
+                    <option value="">Переходит к шагу...</option>
+                </select>
+            </div>
+        `;
+    }
+
+    div.innerHTML = `
+        <div class="node-header d-flex justify-content-between align-items-center" onmousedown="startDrag(event, this.closest('.node-card'))">
+            <span class="fw-bold text-info small">Шаг #<span class="node-num">${curIdx + 1}</span></span>
+            <div class="d-flex align-items-center gap-2">
+                <div class="form-check form-switch m-0" title="Конец квеста">
+                    <input class="form-check-input" type="checkbox" name="node_is_final_${curIdx}" value="true" ${data.is_final ? 'checked' : ''} onchange="toggleFinal(${curIdx}, this)">
+                </div>
+                <button type="button" class="btn btn-sm text-danger p-0 fw-bold" onclick="removeNodeBlock(this)">&times;</button>
+            </div>
+        </div>
+        <div class="p-3">
+            <input type="hidden" name="node_pos_x_${curIdx}" class="pos-x" value="${data.pos_x}">
+            <input type="hidden" name="node_pos_y_${curIdx}" class="pos-y" value="${data.pos_y}">
+
+            <div class="mb-2">
+                <textarea name="node_text_${curIdx}" class="form-control" rows="2" placeholder="Текст вопроса / ситуации..." required>${escapeHtml(data.text)}</textarea>
+            </div>
+            <div class="mb-2">
+                <input type="text" name="node_note_${curIdx}" class="form-control form-control-sm" value="${escapeHtml(data.historical_note)}" placeholder="Историческая справка">
+            </div>
+
+            <div class="mb-2" id="imageBlock_${curIdx}" style="display: ${data.is_final ? 'none' : 'block'};">
+                <div class="input-group input-group-sm">
+                    <input type="text" name="node_image_${curIdx}" id="nodeImageInput_${curIdx}" value="${escapeHtml(data.image_url || '')}" class="form-control" placeholder="Картинка шага (URL или файл)">
+                    <input type="file" id="nodeImageFile_${curIdx}" class="d-none" accept="image/*" onchange="uploadNodeImg(${curIdx}, this)">
+                    <button type="button" class="btn btn-custom-action px-3" onclick="document.getElementById('nodeImageFile_${curIdx}').click()">Картинка</button>
+                </div>
+            </div>
+
+            <div id="outcomeBlock_${curIdx}" class="mb-2 p-2 rounded border border-warning" style="display: ${data.is_final ? 'block' : 'none'}; background: rgba(245, 158, 11, 0.05);">
+                <input type="text" name="node_outcome_text_${curIdx}" class="form-control form-control-sm mb-1" value="${escapeHtml(data.final_outcome_text)}" placeholder="Текст исхода квеста...">
+                <select name="node_outcome_type_${curIdx}" class="form-select form-select-sm">
+                    <option value="Победа" ${data.final_outcome_type === 'Победа' ? 'selected' : ''}>Победа / Успех</option>
+                    <option value="Поражение" ${data.final_outcome_type === 'Поражение' ? 'selected' : ''}>Поражение / Разгром</option>
+                </select>
+            </div>
+
+            <div id="choicesBlock_${curIdx}" class="choices-container p-2 rounded mb-2" style="display: ${data.is_final ? 'none' : 'block'}; background: rgba(15, 23, 42, 0.5);">
+                <div class="small fw-bold text-muted mb-1 text-uppercase" style="font-size: 0.7rem;">Варианты ответа:</div>
+                ${choicesHtml}
+            </div>
+            <button type="button" id="addChoiceBtn_${curIdx}" class="btn btn-sm btn-outline-secondary w-100 py-1" style="display: ${data.is_final ? 'none' : 'block'}; font-size: 0.75rem;" onclick="addChoice(${curIdx})">Добавить вариант</button>
+        </div>
+    `;
+
+    workspace.appendChild(div);
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function handleZoom(e) {
+    e.preventDefault();
+    const zoomIntensity = 0.1;
+    if (e.deltaY < 0) {
+        scale = Math.min(scale + zoomIntensity, 1.8);
+    } else {
+        scale = Math.max(scale - zoomIntensity, 0.4);
+    }
+    workspace.style.transform = `scale(${scale})`;
+    document.getElementById('zoomBadge').textContent = `Масштаб: ${Math.round(scale * 100)}%`;
+}
+
+function startPan(e) {
+    if (e.target.closest('.node-card')) return;
+    isPanning = true;
+    startPanX = e.clientX - panX;
+    startPanY = e.clientY - panY;
+
+    document.addEventListener('mousemove', onPan);
+    document.addEventListener('mouseup', stopPan);
+}
+
+function onPan(e) {
+    if (!isPanning) return;
+    panX = e.clientX - startPanX;
+    panY = e.clientY - startPanY;
+    workspace.style.left = panX + 'px';
+    workspace.style.top = panY + 'px';
+}
+
+function stopPan() {
+    isPanning = false;
+    document.removeEventListener('mousemove', onPan);
+    document.removeEventListener('mouseup', stopPan);
+}
+
+async function uploadCover(input) {
+    if (!input.files || !input.files[0]) return;
+    const formData = new FormData();
+    formData.append("file", input.files[0]);
+    try {
+        const res = await fetch('/api/upload-image', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.url) {
+            document.getElementById('coverImageInput').value = data.url;
+        }
+    } catch(e) { console.error(e); alert('Ошибка загрузки обложки'); }
+}
+
+async function uploadNodeImg(idx, input) {
+    if (!input.files || !input.files[0]) return;
+    const formData = new FormData();
+    formData.append("file", input.files[0]);
+    try {
+        const res = await fetch('/api/upload-image', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.url) {
+            document.getElementById(`nodeImageInput_${idx}`).value = data.url;
+        }
+    } catch(e) { console.error(e); alert('Ошибка загрузки картинки шага'); }
+}
+
+function addNodeBlock(initX = 250, initY = 200) {
+    const existingIndices = Array.from(document.querySelectorAll('.node-card')).map(card =>
+        parseInt(card.getAttribute('data-node-index'))
+    );
+
+    let curIdx = 0;
+    while (existingIndices.includes(curIdx)) {
+        curIdx++;
+    }
+
+    const div = document.createElement('div');
+    div.className = 'node-card';
+    div.style.left = initX + 'px';
+    div.style.top = initY + 'px';
+    div.setAttribute('data-node-index', curIdx);
+    div.id = `node_${curIdx}`;
+
+    div.innerHTML = `
+        <div class="node-header d-flex justify-content-between align-items-center" onmousedown="startDrag(event, this.closest('.node-card'))">
+            <span class="fw-bold text-info small">Шаг #<span class="node-num">${curIdx + 1}</span></span>
+            <div class="d-flex align-items-center gap-2">
+                <div class="form-check form-switch m-0" title="Конец квеста">
+                    <input class="form-check-input" type="checkbox" name="node_is_final_${curIdx}" value="true" onchange="toggleFinal(${curIdx}, this)">
+                </div>
+                <button type="button" class="btn btn-sm text-danger p-0 fw-bold" onclick="removeNodeBlock(this)">&times;</button>
+            </div>
+        </div>
+        <div class="p-3">
+            <input type="hidden" name="node_pos_x_${curIdx}" class="pos-x" value="${initX}">
+            <input type="hidden" name="node_pos_y_${curIdx}" class="pos-y" value="${initY}">
+
+            <div class="mb-2">
+                <textarea name="node_text_${curIdx}" class="form-control" rows="2" placeholder="Текст вопроса / ситуации..." required></textarea>
+            </div>
+            <div class="mb-2">
+                <input type="text" name="node_note_${curIdx}" class="form-control form-control-sm" placeholder="Историческая справка">
+            </div>
+
+            <div class="mb-2" id="imageBlock_${curIdx}">
+                <div class="input-group input-group-sm">
+                    <input type="text" name="node_image_${curIdx}" id="nodeImageInput_${curIdx}" class="form-control" placeholder="Картинка шага (URL или файл)">
+                    <input type="file" id="nodeImageFile_${curIdx}" class="d-none" accept="image/*" onchange="uploadNodeImg(${curIdx}, this)">
+                    <button type="button" class="btn btn-custom-action px-3" onclick="document.getElementById('nodeImageFile_${curIdx}').click()">Картинка</button>
+                </div>
+            </div>
+
+            <div id="outcomeBlock_${curIdx}" class="mb-2 p-2 rounded border border-warning" style="display: none; background: rgba(245, 158, 11, 0.05);">
+                <input type="text" name="node_outcome_text_${curIdx}" class="form-control form-control-sm mb-1" placeholder="Текст исхода квеста...">
+                <select name="node_outcome_type_${curIdx}" class="form-select form-select-sm">
+                    <option value="Победа">Победа / Успех</option>
+                    <option value="Поражение">Поражение / Разгром</option>
+                </select>
+            </div>
+
+            <div id="choicesBlock_${curIdx}" class="choices-container p-2 rounded mb-2" style="background: rgba(15, 23, 42, 0.5);">
+                <div class="small fw-bold text-muted mb-1 text-uppercase" style="font-size: 0.7rem;">Варианты ответа:</div>
+                <div class="choice-row mb-2">
+                    <div class="d-flex gap-1 align-items-center mb-1">
+                        <input type="text" name="node_${curIdx}_choice_text_0" class="form-control form-control-sm" placeholder="Текст ответа" required>
+                        <button type="button" class="btn btn-sm text-danger p-0 px-1" onclick="this.closest('.choice-row').remove(); drawConnections();">&times;</button>
+                    </div>
+                    <select name="node_${curIdx}_choice_next_0" class="form-select form-select-sm target-select" onchange="drawConnections()" required>
+                        <option value="">Переходит к шагу...</option>
+                    </select>
+                </div>
+            </div>
+            <button type="button" id="addChoiceBtn_${curIdx}" class="btn btn-sm btn-outline-secondary w-100 py-1" style="font-size: 0.75rem;" onclick="addChoice(${curIdx})">Добавить вариант</button>
+        </div>
+    `;
+
+    workspace.appendChild(div);
+    updateAllSelects();
+    drawConnections();
+}
+
+function removeNodeBlock(btn) {
+    btn.closest('.node-card').remove();
+    updateAllSelects();
+    drawConnections();
+}
+
+function updateAllSelects() {
+    const cards = Array.from(document.querySelectorAll('.node-card'));
+
+    cards.sort((a, b) => parseInt(a.getAttribute('data-node-index')) - parseInt(b.getAttribute('data-node-index')));
+
+    cards.forEach((card) => {
+        const cardIndex = parseInt(card.getAttribute('data-node-index'));
+        const cardStepNum = cardIndex + 1;
+
+        const numSpan = card.querySelector('.node-num');
+        if (numSpan) numSpan.textContent = cardStepNum;
+
+        const selects = card.querySelectorAll('.target-select');
+        selects.forEach(select => {
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">Переходит к шагу...</option>';
+
+            cards.forEach((targetCard) => {
+                const targetIndex = parseInt(targetCard.getAttribute('data-node-index'));
+                const stepNum = targetIndex + 1;
+
+                if (targetIndex > cardIndex) {
+                    const option = document.createElement('option');
+                    option.value = stepNum;
+                    option.textContent = `Шаг #${stepNum}`;
+                    if (currentVal == stepNum) option.selected = true;
+                    select.appendChild(option);
+                }
+            });
+        });
+    });
+}
+
+function drawConnections() {
+    const svg = document.getElementById('svgLayer');
+    const lines = svg.querySelectorAll('.connection-line');
+    lines.forEach(l => l.remove());
+
+    const cards = document.querySelectorAll('.node-card');
+    cards.forEach((card) => {
+        const selects = card.querySelectorAll('.target-select');
+        selects.forEach(select => {
+            const targetStep = select.value;
+            if (targetStep) {
+                const targetNodeIndex = parseInt(targetStep) - 1;
+                const targetCard = document.querySelector(`.node-card[data-node-index="${targetNodeIndex}"]`);
+                if (targetCard) {
+                    const fromX = card.offsetLeft + card.offsetWidth;
+                    const fromY = card.offsetTop + 40;
+                    const toX = targetCard.offsetLeft;
+                    const toY = targetCard.offsetTop + 40;
+
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const dx = (toX - fromX) / 2;
+                    const d = `M ${fromX} ${fromY} C ${fromX + dx} ${fromY}, ${toX - dx} ${toY}, ${toX} ${toY}`;
+
+                    path.setAttribute('d', d);
+                    path.setAttribute('class', 'connection-line');
+                    path.setAttribute('marker-end', 'url(#arrow)');
+                    svg.appendChild(path);
+                }
+            }
+        });
+    });
+}
+
+let activeCard = null;
+let startX = 0, startY = 0;
+
+function startDrag(e, card) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    activeCard = card;
+    startX = e.clientX - (card.offsetLeft * scale + panX);
+    startY = e.clientY - (card.offsetTop * scale + panY);
+
+    document.addEventListener('mousemove', onDrag);
+    document.addEventListener('mouseup', stopDrag);
+    e.stopPropagation();
+}
+
+function onDrag(e) {
+    if (!activeCard) return;
+    let newX = (e.clientX - startX - panX) / scale;
+    let newY = (e.clientY - startY - panY) / scale;
+
+    if (newX < 0) newX = 0;
+    if (newY < 0) newY = 0;
+
+    activeCard.style.left = newX + 'px';
+    activeCard.style.top = newY + 'px';
+
+    activeCard.querySelector('.pos-x').value = Math.round(newX);
+    activeCard.querySelector('.pos-y').value = Math.round(newY);
+
+    drawConnections();
+}
+
+function stopDrag() {
+    activeCard = null;
+    document.removeEventListener('mousemove', onDrag);
+    document.removeEventListener('mouseup', stopDrag);
+}
+
+function toggleFinal(idx, checkbox) {
+    const outcomeBlock = document.getElementById(`outcomeBlock_${idx}`);
+    const choicesBlock = document.getElementById(`choicesBlock_${idx}`);
+    const addBtn = document.getElementById(`addChoiceBtn_${idx}`);
+    const imageBlock = document.getElementById(`imageBlock_${idx}`);
+    const imageInput = document.getElementById(`nodeImageInput_${idx}`);
+
+    const choiceInputs = choicesBlock.querySelectorAll('input, select');
+
+    if (checkbox.checked) {
+        if(outcomeBlock) outcomeBlock.style.display = 'block';
+        if(choicesBlock) choicesBlock.style.display = 'none';
+        if(addBtn) addBtn.style.display = 'none';
+        if(imageBlock) imageBlock.style.display = 'none';
+        if(imageInput) imageInput.value = '';
+
+        choiceInputs.forEach(input => input.removeAttribute('required'));
+    } else {
+        if(outcomeBlock) outcomeBlock.style.display = 'none';
+        if(choicesBlock) choicesBlock.style.display = 'block';
+        if(addBtn) addBtn.style.display = 'block';
+        if(imageBlock) imageBlock.style.display = 'block';
+
+        choiceInputs.forEach(input => input.setAttribute('required', 'required'));
+    }
+    drawConnections();
+}
+
+function addChoice(nodeIdx) {
+    const nodeBlock = document.querySelector('[data-node-index="' + nodeIdx + '"]');
+    if (!nodeBlock) return;
+
+    const choicesContainer = nodeBlock.querySelector('.choices-container');
+    const choiceRows = choicesContainer.querySelectorAll('.choice-row');
+    const newChoiceIdx = choiceRows.length;
+
+    const div = document.createElement('div');
+    div.className = 'choice-row mb-2';
+    div.innerHTML = `
+        <div class="d-flex gap-1 align-items-center mb-1">
+            <input type="text" name="node_${nodeIdx}_choice_text_${newChoiceIdx}" class="form-control form-control-sm" placeholder="Текст ответа" required>
+            <button type="button" class="btn btn-sm text-danger p-0 px-1" onclick="this.closest('.choice-row').remove(); drawConnections();">&times;</button>
+        </div>
+        <select name="node_${nodeIdx}_choice_next_${newChoiceIdx}" class="form-select form-select-sm target-select" onchange="drawConnections()" required>
+            <option value="">Переходит к шагу...</option>
+        </select>
+    `;
+    choicesContainer.appendChild(div);
+    updateAllSelects();
+    drawConnections();
+}
+
+/* ============================================================
+   ВИЗУАЛИЗАЦИЯ СХЕМЫ СЦЕНАРИЯ (ГРАФ ШАГОВ И СТРЕЛОК)
+   ============================================================ */
+let isSchemaPanning = false;
+let schemaStartX = 0, schemaStartY = 0, schemaScrollLeft = 0, schemaScrollTop = 0;
+let schemaEdgeMode = 'hover';
+let schemaEdgeItems = [];
+
+function setSchemaEdgeMode(mode) {
+    schemaEdgeMode = mode;
+    const hoverBtn = document.getElementById('schemaModeHoverBtn');
+    const allBtn = document.getElementById('schemaModeAllBtn');
+    if (hoverBtn) hoverBtn.classList.toggle('active', mode === 'hover');
+    if (allBtn) allBtn.classList.toggle('active', mode === 'all');
+    applySchemaEdgeVisibility(null);
+}
+
+function openSchemaModal() {
+    renderSchemaGraph();
+    const viewport = document.getElementById('schemaViewport');
+
+    if (viewport && !viewport.dataset.panInit) {
+        viewport.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.schema-edge-hitbox') || e.target.closest('.schema-node') || e.target.closest('button')) return;
+            isSchemaPanning = true;
+            viewport.classList.add('is-panning');
+            schemaStartX = e.clientX;
+            schemaStartY = e.clientY;
+            schemaScrollLeft = viewport.scrollLeft;
+            schemaScrollTop = viewport.scrollTop;
+        });
+        window.addEventListener('mouseup', () => {
+            if (!isSchemaPanning) return;
+            isSchemaPanning = false;
+            if (viewport) viewport.classList.remove('is-panning');
+        });
+        viewport.addEventListener('mousemove', (e) => {
+            if (!isSchemaPanning) return;
+            e.preventDefault();
+            viewport.scrollLeft = schemaScrollLeft - (e.clientX - schemaStartX);
+            viewport.scrollTop = schemaScrollTop - (e.clientY - schemaStartY);
+        });
+        viewport.dataset.panInit = 'true';
+    }
+
+    const modalEl = document.getElementById('schemaModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+}
+
+function applySchemaEdgeVisibility(focusStepNum) {
+    schemaEdgeItems.forEach(item => {
+        if (focusStepNum !== null) {
+            const connected = item.fromStep === focusStepNum || item.toStep === focusStepNum;
+            item.group.classList.toggle('is-highlighted', connected);
+            item.group.classList.toggle('is-dimmed', !connected);
+            item.visiblePath.setAttribute(
+                'marker-end',
+                connected ? 'url(#schemaArrowHover)' : 'url(#schemaArrow)'
+            );
+        } else {
+            item.group.classList.remove('is-highlighted');
+            item.group.classList.toggle('is-dimmed', schemaEdgeMode === 'hover');
+            item.visiblePath.setAttribute('marker-end', 'url(#schemaArrow)');
+        }
+    });
+}
+
+function positionSchemaTooltip(e, tooltip) {
+    const offset = 14;
+    const maxLeft = Math.max(12, window.innerWidth - tooltip.offsetWidth - 12);
+    const maxTop = Math.max(12, window.innerHeight - tooltip.offsetHeight - 12);
+    tooltip.style.left = Math.min(maxLeft, Math.max(12, e.clientX + offset)) + 'px';
+    tooltip.style.top = Math.min(maxTop, Math.max(12, e.clientY + offset)) + 'px';
+}
+
+function renderSchemaGraph() {
+    const schemaCanvas = document.getElementById('schemaCanvas');
+    const schemaSvg = document.getElementById('schemaSvg');
+    const tooltip = document.getElementById('schemaTooltip');
+
+    if (!schemaCanvas || !schemaSvg) return;
+
+    schemaCanvas.querySelectorAll('.schema-node').forEach(el => el.remove());
+    schemaSvg.querySelectorAll('.schema-edge-group').forEach(el => el.remove());
+    if (tooltip) tooltip.style.display = 'none';
+    schemaEdgeItems = [];
+
+    const cards = Array.from(document.querySelectorAll('.node-card'))
+        .sort((a, b) => parseInt(a.getAttribute('data-node-index'), 10) - parseInt(b.getAttribute('data-node-index'), 10));
+
+    if (cards.length === 0) return;
+
+    const nodesData = cards.map(card => {
+        const idx = parseInt(card.getAttribute('data-node-index'), 10);
+        const stepNum = idx + 1;
+        const textArea = card.querySelector(`textarea[name="node_text_${idx}"]`);
+        const isFinalCheckbox = card.querySelector(`input[name="node_is_final_${idx}"]`);
+        const outcomeSelect = card.querySelector(`select[name="node_outcome_type_${idx}"]`);
+
+        const isFinal = isFinalCheckbox ? isFinalCheckbox.checked : false;
+        const outcomeType = outcomeSelect ? outcomeSelect.value : 'Победа';
+        const text = textArea && textArea.value.trim() ? textArea.value.trim() : '(Текст шага не заполнен)';
+
+        const edges = [];
+        if (!isFinal) {
+            const choiceRows = card.querySelectorAll('.choice-row');
+            choiceRows.forEach(row => {
+                const inp = row.querySelector('input[type="text"]');
+                const sel = row.querySelector('select');
+                if (sel && sel.value) {
+                    const targetStep = parseInt(sel.value, 10);
+                    if (!Number.isNaN(targetStep)) {
+                        edges.push({
+                            targetStep,
+                            label: inp && inp.value.trim() ? inp.value.trim() : 'Переход без текста'
+                        });
+                    }
+                }
+            });
+        }
+
+        return { idx, stepNum, text, isFinal, outcomeType, edges, level: -1 };
+    });
+
+    const stepMap = new Map();
+    nodesData.forEach(n => stepMap.set(n.stepNum, n));
+
+    const startNode = nodesData[0];
+    startNode.level = 0;
+    const queue = [startNode];
+
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const edge of curr.edges) {
+            const target = stepMap.get(edge.targetStep);
+            if (target && target.level === -1) {
+                target.level = curr.level + 1;
+                queue.push(target);
+            }
+        }
+    }
+
+    const maxReachable = Math.max(0, ...nodesData.map(n => n.level));
+    let extraLevelOffset = 0;
+    nodesData.forEach(n => {
+        if (n.level === -1) {
+            n.level = maxReachable + 1 + extraLevelOffset;
+            extraLevelOffset += 1;
+        }
+    });
+
+    const columns = new Map();
+    let maxCol = 0;
+    let maxRows = 1;
+
+    nodesData.forEach(n => {
+        if (!columns.has(n.level)) columns.set(n.level, []);
+        columns.get(n.level).push(n);
+        if (n.level > maxCol) maxCol = n.level;
+    });
+
+    columns.forEach(col => {
+        col.sort((a, b) => a.stepNum - b.stepNum);
+        if (col.length > maxRows) maxRows = col.length;
+    });
+
+    const nodeWidth = 236;
+    const nodeHeight = 104;
+    const colGap = 140;
+    const rowGap = 56;
+    const colStepX = nodeWidth + colGap;
+    const rowStepY = nodeHeight + rowGap;
+
+    const topMargin = 125;
+    const bottomMargin = 115;
+    const padX = 60;
+
+    const contentHeight = maxRows * rowStepY - rowGap;
+    const totalWidth = Math.max(960, padX * 2 + (maxCol + 1) * colStepX - colGap);
+    const totalHeight = Math.max(540, topMargin + contentHeight + bottomMargin);
+
+    schemaCanvas.style.width = totalWidth + 'px';
+    schemaCanvas.style.height = totalHeight + 'px';
+    schemaSvg.setAttribute('width', totalWidth);
+    schemaSvg.setAttribute('height', totalHeight);
+
+    const renderedElements = new Map();
+
+    columns.forEach((colNodes, lvl) => {
+        const colTotalH = colNodes.length * rowStepY - rowGap;
+        const startY = topMargin + Math.max(0, (contentHeight - colTotalH) / 2);
+
+        colNodes.forEach((n, rowIdx) => {
+            const x = padX + lvl * colStepX;
+            const y = startY + rowIdx * rowStepY;
+
+            let extraClass = '';
+            let badgeHtml = `<span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25">Шаг #${n.stepNum}</span>`;
+
+            if (n.isFinal) {
+                if (n.outcomeType === 'Поражение') {
+                    extraClass = 'final-lose';
+                    badgeHtml = `<span class="badge bg-danger">Поражение (Шаг #${n.stepNum})</span>`;
+                } else {
+                    extraClass = 'final-win';
+                    badgeHtml = `<span class="badge bg-success">Победа (Шаг #${n.stepNum})</span>`;
+                }
+            } else if (n.edges.length === 0) {
+                extraClass = 'dead-end';
+                badgeHtml = `<span class="badge bg-warning text-dark">Нет выхода (Шаг #${n.stepNum})</span>`;
+            }
+
+            const el = document.createElement('div');
+            el.className = `schema-node ${extraClass}`;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+
+            const shortText = n.text.length > 78 ? n.text.slice(0, 78).trimEnd() + '...' : n.text;
+            el.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    ${badgeHtml}
+                </div>
+                <div class="small text-light" style="font-size: 0.8rem; line-height: 1.35;">${escapeHtml(shortText)}</div>
+            `;
+
+            el.addEventListener('mouseenter', () => applySchemaEdgeVisibility(n.stepNum));
+            el.addEventListener('mouseleave', () => applySchemaEdgeVisibility(null));
+
+            schemaCanvas.appendChild(el);
+            renderedElements.set(n.stepNum, {
+                el,
+                x,
+                y,
+                width: nodeWidth,
+                height: el.offsetHeight || nodeHeight
+            });
+        });
+    });
+
+    let skipCount = 0;
+    let backCount = 0;
+
+    nodesData.forEach(n => {
+        const fromBox = renderedElements.get(n.stepNum);
+        if (!fromBox) return;
+
+        const outCount = n.edges.length;
+
+        n.edges.forEach((edge, eIdx) => {
+            const toBox = renderedElements.get(edge.targetStep);
+            const targetNode = stepMap.get(edge.targetStep);
+            if (!toBox || !targetNode) return;
+
+            const levelDiff = targetNode.level - n.level;
+            const spread = (eIdx - (outCount - 1) / 2) * 14;
+
+            let d = '';
+            let kindClass = 'schema-edge-forward';
+
+            if (levelDiff === 1) {
+                const startX = fromBox.x + fromBox.width;
+                const startY = fromBox.y + fromBox.height / 2 + spread;
+                const endX = toBox.x;
+                const endY = toBox.y + toBox.height / 2 + spread * 0.5;
+                const dx = Math.max(55, (endX - startX) * 0.48);
+                d = `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`;
+            } else if (levelDiff > 1) {
+                kindClass = 'schema-edge-skip';
+                const startX = fromBox.x + fromBox.width * 0.65 + (eIdx - (outCount - 1) / 2) * 16;
+                const startY = fromBox.y;
+                const endX = toBox.x + toBox.width * 0.35 + (eIdx - (outCount - 1) / 2) * 16;
+                const endY = toBox.y;
+                const tier = skipCount % 4;
+                skipCount += 1;
+                const ctrlY = Math.max(18, Math.min(startY, endY) - (36 + tier * 22));
+                d = `M ${startX} ${startY} C ${startX} ${ctrlY}, ${endX} ${ctrlY}, ${endX} ${endY}`;
+            } else {
+                kindClass = 'schema-edge-back';
+                const startX = fromBox.x + fromBox.width * 0.55 + (eIdx - (outCount - 1) / 2) * 16;
+                const startY = fromBox.y + fromBox.height;
+                const endX = toBox.x + toBox.width * 0.45 + (eIdx - (outCount - 1) / 2) * 16;
+                const endY = toBox.y + toBox.height;
+                const tier = backCount % 4;
+                backCount += 1;
+                const ctrlY = Math.min(totalHeight - 18, Math.max(startY, endY) + (36 + tier * 20));
+                d = `M ${startX} ${startY} C ${startX} ${ctrlY}, ${endX} ${ctrlY}, ${endX} ${endY}`;
+            }
+
+            const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            group.setAttribute('class', `schema-edge-group ${kindClass}`);
+
+            const visiblePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            visiblePath.setAttribute('d', d);
+            visiblePath.setAttribute('class', 'schema-edge-visible');
+            if (kindClass === 'schema-edge-back') {
+                visiblePath.setAttribute('stroke-dasharray', '6 4');
+            }
+            visiblePath.setAttribute('marker-end', 'url(#schemaArrow)');
+
+            const hitPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            hitPath.setAttribute('d', d);
+            hitPath.setAttribute('class', 'schema-edge-hitbox');
+
+            if (tooltip) {
+                hitPath.addEventListener('mouseenter', (e) => {
+                    group.classList.add('is-active');
+                    visiblePath.setAttribute('marker-end', 'url(#schemaArrowHover)');
+                    tooltip.innerHTML = `<div class="text-info fw-semibold mb-1" style="font-size: 0.72rem;">Шаг #${n.stepNum} &rarr; Шаг #${edge.targetStep}</div><div>${escapeHtml(edge.label)}</div>`;
+                    tooltip.style.display = 'block';
+                    positionSchemaTooltip(e, tooltip);
+                });
+
+                hitPath.addEventListener('mousemove', (e) => {
+                    positionSchemaTooltip(e, tooltip);
+                });
+
+                hitPath.addEventListener('mouseleave', () => {
+                    group.classList.remove('is-active');
+                    visiblePath.setAttribute('marker-end', 'url(#schemaArrow)');
+                    tooltip.style.display = 'none';
+                });
+            }
+
+            group.appendChild(visiblePath);
+            group.appendChild(hitPath);
+            schemaSvg.appendChild(group);
+
+            schemaEdgeItems.push({
+                fromStep: n.stepNum,
+                toStep: edge.targetStep,
+                group,
+                visiblePath
+            });
+        });
+    });
+
+    applySchemaEdgeVisibility(null);
+}
+</script>
+</body>
+</html>

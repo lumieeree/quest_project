@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sqlalchemy
+jinja2
+psycopg2-binary
+psycopg
+python-multipart
+itsdangerous
+passlib[bcrypt]
